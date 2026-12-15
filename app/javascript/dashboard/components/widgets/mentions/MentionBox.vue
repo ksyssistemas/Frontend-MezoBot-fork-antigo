@@ -74,6 +74,7 @@ const variableKey = (item = {}) => {
   <div
     ref="mentionsListContainerRef"
     class="bg-n-solid-1 p-1 rounded-xl overflow-auto absolute w-full z-20 shadow-md left-0 bottom-full max-h-[9.75rem] border border-solid border-n-strong mention--box"
+    @mousedown.prevent
   >
     <ul class="mb-0 vertical dropdown menu">
       <woot-dropdown-item
@@ -88,7 +89,7 @@ const variableKey = (item = {}) => {
           :class="{
             'bg-n-alpha-black2': index === selectedIndex,
           }"
-          @click="onListItemSelection(index)"
+          @mousedown.prevent="onListItemSelection(index)"
         >
           <slot :item="item" :index="index" :selected="index === selectedIndex">
             <p

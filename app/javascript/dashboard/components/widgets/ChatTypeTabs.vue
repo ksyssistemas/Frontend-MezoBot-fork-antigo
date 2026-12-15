@@ -48,7 +48,7 @@ useKeyboardEvents(keyboardEvents);
 <template>
   <woot-tabs
     :index="activeTabIndex"
-    class="w-full px-3 -mt-1 py-0 [&_ul]:p-0"
+    class="w-full px-3 -mt-1 py-0 [&_ul]:p-0 [&_li]:mx-1 [&_li_a>div]:mr-0"
     @change="onTabChange"
   >
     <woot-tabs-item
@@ -58,6 +58,7 @@ useKeyboardEvents(keyboardEvents);
       :index="index"
       :name="item.name"
       :count="item.count"
+      :show-badge="item.showBadge !== false"
       is-compact
     />
   </woot-tabs>

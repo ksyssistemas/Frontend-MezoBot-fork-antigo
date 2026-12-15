@@ -1,0 +1,106 @@
+version: '3'
+name: frontend-mezobot
+
+services:
+  base: &base
+    image: chatwoot-mezobot:custom
+    env_file: .env ## Change this file for customized env variables
+    volumes:
+      - storage_data:/app/storage
+      # [KSYS] Patch: prefixa o nome do atendente (negrito) nas msgs de texto
+      # da inbox Cloud API oficial (ver patches/ksys_whatsapp_signmsg.rb).
+      - ./patches/ksys_whatsapp_signmsg.rb:/app/config/initializers/zz_ksys_whatsapp_signmsg.rb:ro
+      # [KSYS] Marca Mezzobot: nome, logos e tamanho da logo nas telas de login.
+      - ./patches/mezzobot_branding.rb:/app/config/initializers/zz_mezzobot_branding.rb:ro
+      - ./patches/vueapp.html.erb:/app/app/views/layouts/vueapp.html.erb:ro
+      - ./brand-assets/ksys_logo.png:/app/public/brand-assets/ksys_logo.png:ro
+      - ./brand-assets/ksys_logo_dark.png:/app/public/brand-assets/ksys_logo_dark.png:ro
+      - ./brand-assets/ksys_logo_thumbnail.png:/app/public/brand-assets/ksys_logo_thumbnail.png:ro
+      # sobrepoe a arte padrao do Chatwoot nos caminhos default, para que o
+      # reset diario do plano community (ReconcilePlanConfigService) volte a
+      # apontar para estes arquivos, que ja contem a marca do cliente.
+      - ./brand-assets/logo.svg:/app/public/brand-assets/logo.svg:ro
+      - ./brand-assets/logo_dark.svg:/app/public/brand-assets/logo_dark.svg:ro
+      - ./brand-assets/logo_thumbnail.svg:/app/public/brand-assets/logo_thumbnail.svg:ro
+
+  rails:
+    <<: *base
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - '3000:3000'
+    environment:
+      - NODE_ENV=production
+      - RAILS_ENV=production
+      - INSTALLATION_ENV=docker
+    entrypoint: docker/entrypoints/rails.sh
+    command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
+    networks: 
+     - chatwoot-net
+    restart: always
+
+  sidekiq:
+    <<: *base
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      - NODE_ENV=production
+      - RAILS_ENV=production
+      - INSTALLATION_ENV=docker
+    command: ['bundle', 'exec', 'sidekiq', '-C', 'config/sidekiq.yml']
+    networks:
+      - chatwoot-net
+    restart: always
+
+  postgres:
+    container_name: chatwoot-postgres
+    image: pgvector/pgvector:pg16
+    restart: always
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: 
+      - chatwoot-net
+    environment:
+      - POSTGRES_DB=chatwoot
+      - POSTGRES_USER=postgres
+      # Please provide your own password.
+      - POSTGRES_PASSWORD=&*zc$39ZpJK
+
+  redis:
+    image: redis:alpine
+    restart: always
+    command: ["sh", "-c", "redis-server --requirepass \"$REDIS_PASSWORD\""]
+    env_file: .env
+    networks: 
+     - chatwoot-net
+    volumes:
+      - redis_data:/data
+    ports:
+      - '127.0.0.1:6379:6379'
+
+  n8n:
+    image: n8nio/n8n:latest
+    restart: always
+    ports:
+      - '5678:5678'
+    env_file: .env.n8n
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - chatwoot-net
+    depends_on:
+      - postgres
+
+networks:
+  chatwoot-net:
+    external: true
+
+volumes:
+  storage_data:
+  postgres_data:
+  redis_data:
+  n8n_data:

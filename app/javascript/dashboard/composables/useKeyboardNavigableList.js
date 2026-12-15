@@ -46,7 +46,9 @@ const createKeyboardEvents = (
 
   // Adds an event handler for the Enter key if the onSelect function is provided.
   if (typeof onSelect === 'function') {
-    events.Enter = createAction(() => items.value?.length > 0 && onSelect());
+    const selectAction = createAction(() => items.value?.length > 0 && onSelect());
+    events.Enter = selectAction;
+    events.Tab = selectAction;
   }
 
   return events;

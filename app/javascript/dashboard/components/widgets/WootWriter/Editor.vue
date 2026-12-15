@@ -229,7 +229,7 @@ function createSuggestionPlugin({
       return false;
     },
     onKeyDown: ({ event }) => {
-      return event.keyCode === 13 && showMenu.value;
+      return (event.keyCode === 13 || event.keyCode === 9) && showMenu.value;
     },
   });
 }
@@ -652,10 +652,41 @@ function onKeydown(event) {
   }
 }
 
+// [KSYS] Texto puro colado (Ctrl+V de bloco de notas, WhatsApp, sistema, etc.).
+// O padrão do ProseMirror põe cada linha num parágrafo, e a mensagem chegava no
+// WhatsApp com uma linha em branco entre cada linha. Aqui a quebra simples vira
+// quebra de linha (hard_break, igual ao Shift+Enter) e só a linha em branco
+// separa parágrafos. Os construtores vêm do próprio documento pra usar a mesma
+// instância do prosemirror-model do schema.
+function parseClipboardTextKsys(text, $context) {
+  const { schema } = $context.doc.type;
+  const { hard_break: hardBreak, paragraph } = schema.nodes;
+  if (!hardBreak || !paragraph) return null;
+  const normalized = text
+    .replace(/\r\n?/g, '\n')
+    .replace(/^[ \t]+$/gm, '')
+    .replace(/^\n+|\n+$/g, '');
+  if (!normalized) return null;
+  const marks = $context.marks();
+  const paragraphs = normalized.split(/\n{2,}/).map(block => {
+    const inline = [];
+    block.split('\n').forEach((line, index) => {
+      if (index > 0) inline.push(hardBreak.create());
+      if (line) inline.push(schema.text(line, marks));
+    });
+    return paragraph.create(null, inline);
+  });
+  const Slice = $context.doc.slice(0, 0).constructor;
+  const Fragment = $context.doc.content.constructor;
+  return new Slice(Fragment.from(paragraphs), 1, 1);
+}
+
 function createEditorView() {
   editorView = new EditorView(editor.value, {
     state: state,
     editable: () => !props.disabled,
+    clipboardTextParser: (text, $context) =>
+      parseClipboardTextKsys(text, $context),
     dispatchTransaction: tx => {
       state = state.apply(tx);
       editorView.updateState(state);

@@ -17,7 +17,12 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['edit', 'delete']);
+const emit = defineEmits(['edit', 'delete', 'toggle', 'ai-training']);
+
+const isAiWebhook = computed(() => {
+  const name = (props.webhook.name || '').toLowerCase().trim();
+  return name === 'ia ksys customizada';
+});
 const { t } = useI18n();
 const subscribedEvents = computed(() => {
   const { subscriptions } = props.webhook;
@@ -56,7 +61,30 @@ const subscribedEvents = computed(() => {
       </div>
     </td>
     <td class="py-4 min-w-xs">
-      <div class="flex justify-end gap-1">
+      <div class="flex items-center justify-end gap-2">
+        <Button
+          v-if="isAiWebhook"
+          v-tooltip.top="'Treinamento da IA'"
+          icon="i-lucide-brain"
+          xs
+          blue
+          faded
+          @click="emit('ai-training', webhook)"
+        />
+        <button
+          v-tooltip.top="
+            webhook.active
+              ? $t('INTEGRATION_SETTINGS.WEBHOOK.TOGGLE.DISABLE')
+              : $t('INTEGRATION_SETTINGS.WEBHOOK.TOGGLE.ENABLE')
+          "
+          class="toggle-switch"
+          :class="{ 'toggle-switch--active': webhook.active }"
+          role="switch"
+          :aria-checked="webhook.active"
+          @click="emit('toggle', webhook)"
+        >
+          <span class="toggle-switch__knob" />
+        </button>
         <Button
           v-tooltip.top="$t('INTEGRATION_SETTINGS.WEBHOOK.EDIT.BUTTON_TEXT')"
           icon="i-lucide-pen"
@@ -77,3 +105,45 @@ const subscribedEvents = computed(() => {
     </td>
   </tr>
 </template>
+
+<style scoped>
+.toggle-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: #d1d5db;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-shrink: 0;
+}
+
+.toggle-switch:hover {
+  background-color: #b0b5be;
+}
+
+.toggle-switch--active {
+  background-color: #22c55e;
+}
+
+.toggle-switch--active:hover {
+  background-color: #16a34a;
+}
+
+.toggle-switch__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background-color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.toggle-switch--active .toggle-switch__knob {
+  transform: translateX(20px);
+}
+</style>

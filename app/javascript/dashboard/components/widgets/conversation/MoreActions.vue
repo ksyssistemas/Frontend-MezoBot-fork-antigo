@@ -1,11 +1,12 @@
 <script setup>
-import { computed, onUnmounted } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import { useToggle } from '@vueuse/core';
 import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
 import { emitter } from 'shared/helpers/mitt';
 import EmailTranscriptModal from './EmailTranscriptModal.vue';
+import DownloadAttachmentsDialog from './DownloadAttachmentsDialog.vue';
 import ResolveAction from '../../buttons/ResolveAction.vue';
 import ButtonV4 from 'dashboard/components-next/button/Button.vue';
 import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
@@ -24,6 +25,7 @@ const [showEmailActionsModal, toggleEmailModal] = useToggle(false);
 const [showActionsDropdown, toggleDropdown] = useToggle(false);
 
 const currentChat = computed(() => store.getters.getSelectedChat);
+const downloadAttachmentsRef = ref(null);
 
 const actionMenuItems = computed(() => {
   const items = [];
@@ -51,6 +53,13 @@ const actionMenuItems = computed(() => {
     value: 'send_transcript',
   });
 
+  items.push({
+    icon: 'i-lucide-download',
+    label: t('CONVERSATION.DOWNLOAD_ATTACHMENTS.MENU'),
+    action: 'download_attachments',
+    value: 'download_attachments',
+  });
+
   return items;
 });
 
@@ -65,6 +74,8 @@ const handleActionClick = ({ action }) => {
     useAlert(t('CONTACT_PANEL.UNMUTED_SUCCESS'));
   } else if (action === 'send_transcript') {
     toggleEmailModal();
+  } else if (action === 'download_attachments') {
+    downloadAttachmentsRef.value?.open();
   }
 };
 
@@ -121,6 +132,10 @@ onUnmounted(() => {
       :show="showEmailActionsModal"
       :current-chat="currentChat"
       @cancel="toggleEmailModal"
+    />
+    <DownloadAttachmentsDialog
+      ref="downloadAttachmentsRef"
+      :conversation-id="currentChat.id"
     />
   </div>
 </template>

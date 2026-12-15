@@ -1,5 +1,23 @@
 {
   "CONVERSATION": {
+    "DOWNLOAD_ATTACHMENTS": {
+      "MENU": "Download attachments",
+      "TITLE": "Download attachments",
+      "LOADING": "Loading attachments...",
+      "DESCRIPTION": "{count} files in this conversation. Pick the ones you want and download them as a single ZIP.",
+      "SELECTED": "{count} selected ({size})",
+      "CONFIRM": "Download ZIP ({count})",
+      "DOWNLOADING": "Downloading {done} of {total}...",
+      "ZIP_PREFIX": "attachments-conversation",
+      "LOAD_ERROR": "Could not load the attachments of this conversation",
+      "PARTIAL_ERROR": "{count} files could not be downloaded and were left out of the ZIP",
+      "PERIOD": {
+        "ALL": "All",
+        "TODAY": "Today",
+        "LAST_7_DAYS": "Last 7 days",
+        "LAST_30_DAYS": "Last 30 days"
+      }
+    },
     "SELECT_A_CONVERSATION": "Please select a conversation from left pane",
     "CSAT_REPLY_MESSAGE": "Please rate the conversation",
     "404": "Sorry, we cannot find the conversation. Please try again",

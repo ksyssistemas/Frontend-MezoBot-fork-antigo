@@ -1,5 +1,23 @@
 {
   "CONVERSATION": {
+    "DOWNLOAD_ATTACHMENTS": {
+      "MENU": "Baixar anexos",
+      "TITLE": "Baixar anexos",
+      "LOADING": "Carregando anexos...",
+      "DESCRIPTION": "{count} arquivos nesta conversa. Escolha os que quiser e baixe tudo num ZIP só.",
+      "SELECTED": "{count} selecionados ({size})",
+      "CONFIRM": "Baixar ZIP ({count})",
+      "DOWNLOADING": "Baixando {done} de {total}...",
+      "ZIP_PREFIX": "anexos-conversa",
+      "LOAD_ERROR": "Não foi possível carregar os anexos desta conversa",
+      "PARTIAL_ERROR": "{count} arquivos não puderam ser baixados e ficaram fora do ZIP",
+      "PERIOD": {
+        "ALL": "Todos",
+        "TODAY": "Hoje",
+        "LAST_7_DAYS": "Últimos 7 dias",
+        "LAST_30_DAYS": "Últimos 30 dias"
+      }
+    },
     "SELECT_A_CONVERSATION": "Por favor, selecione uma conversa no painel da esquerda",
     "CSAT_REPLY_MESSAGE": "Por favor, classifique a conversa",
     "404": "Desculpe, não conseguimos encontrar a conversa. Por favor, tente novamente",

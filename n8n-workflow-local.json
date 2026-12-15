@@ -1,0 +1,287 @@
+{
+  "name": "Atendente Virtual Ksys - Local",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "atendente-ksys",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "06ab0b98-9e6b-48cf-942c-e3b32862f9ee",
+      "name": "Receber Mensagem",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [256, 416],
+      "webhookId": "9307de75-e7a4-4d69-9d7d-d3c7f30be1e4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $json.body.event }}",
+              "rightValue": "message_created",
+              "operator": { "type": "string", "operation": "equals" }
+            },
+            {
+              "id": "id-2",
+              "leftValue": "={{ $json.body.message_type }}",
+              "rightValue": "incoming",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8ca042b0-bde7-4432-af9f-811781349328",
+      "name": "Validar Mensagem Recebida",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [480, 416]
+    },
+    {
+      "parameters": {
+        "url": "http://rails:3000/api/v1/accounts/1/ai_prompt",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "6DdzXX7YKyxfLQvtSV23eRnh"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch-prompt-node",
+      "name": "Buscar Prompt da IA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [640, 416]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "check-enabled",
+              "leftValue": "={{ $json.ai_enabled }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-ai-enabled",
+      "name": "IA Ativada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [840, 416]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "chatInput",
+              "value": "={{ $('Validar Mensagem Recebida').item.json.body.content }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "sessionId",
+              "value": "={{ $('Validar Mensagem Recebida').item.json.body.conversation.id }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "systemPrompt",
+              "value": "={{ $('Buscar Prompt da IA').item.json.system_prompt }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "96ae7751-b4ab-47bb-924f-eb96fe3cae79",
+      "name": "Preparar Dados",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1040, 416]
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "={{ $json.systemPrompt }}"
+        }
+      },
+      "id": "0d6bea82-e1b2-4d85-84be-5402395a9941",
+      "name": "Atendente ksys",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [1240, 304],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "llama-3.3-70b-versatile"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "5dacb628-4111-475e-a2c6-c94b38177023",
+      "name": "Grok Llama 77b",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [1240, 528],
+      "credentials": {
+        "openAiApi": {
+          "id": "NGXVnCNaeWfw0OBN",
+          "name": "OpenAi account 2"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {},
+      "id": "25416d43-867e-4a9e-9649-1449da6ed753",
+      "name": "Memória da Conversa",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [1420, 528],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "output",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7511496d-1b53-497b-a445-4bfa7ea56731",
+      "name": "Unificar Respostas",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1560, 416]
+    },
+    {
+      "parameters": {},
+      "id": "b0728e76-8a44-4301-8599-ac17b02d4c20",
+      "name": "Aguardar 5 Segundos",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1760, 416],
+      "webhookId": "4f6167af-5375-4773-b0c9-12f4513b6ad4"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://rails:3000/api/v1/accounts/1/conversations/{{ $('Preparar Dados').item.json.sessionId }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "6DdzXX7YKyxfLQvtSV23eRnh"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={{ $('Unificar Respostas').item.json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d3179606-ad5e-47cc-98c6-ffa87049ca38",
+      "name": "Enviar para Chatwoot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1960, 416]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"resposta\": $json.output } }}",
+        "options": {}
+      },
+      "id": "756d33db-3666-46ca-be7a-753c4821932e",
+      "name": "Enviar Resposta",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [2160, 416]
+    }
+  ],
+  "connections": {
+    "Receber Mensagem": {
+      "main": [[{ "node": "Validar Mensagem Recebida", "type": "main", "index": 0 }]]
+    },
+    "Validar Mensagem Recebida": {
+      "main": [[{ "node": "Buscar Prompt da IA", "type": "main", "index": 0 }]]
+    },
+    "Buscar Prompt da IA": {
+      "main": [[{ "node": "IA Ativada?", "type": "main", "index": 0 }]]
+    },
+    "IA Ativada?": {
+      "main": [[{ "node": "Preparar Dados", "type": "main", "index": 0 }]]
+    },
+    "Preparar Dados": {
+      "main": [[{ "node": "Atendente ksys", "type": "main", "index": 0 }]]
+    },
+    "Grok Llama 77b": {
+      "ai_languageModel": [[{ "node": "Atendente ksys", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "Memória da Conversa": {
+      "ai_memory": [[{ "node": "Atendente ksys", "type": "ai_memory", "index": 0 }]]
+    },
+    "Atendente ksys": {
+      "main": [[{ "node": "Unificar Respostas", "type": "main", "index": 0 }]]
+    },
+    "Unificar Respostas": {
+      "main": [[{ "node": "Aguardar 5 Segundos", "type": "main", "index": 0 }]]
+    },
+    "Aguardar 5 Segundos": {
+      "main": [[{ "node": "Enviar para Chatwoot", "type": "main", "index": 0 }]]
+    },
+    "Enviar para Chatwoot": {
+      "main": [[{ "node": "Enviar Resposta", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

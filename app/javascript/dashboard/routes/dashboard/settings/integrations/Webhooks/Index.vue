@@ -8,6 +8,7 @@ import EditWebhook from './EditWebHook.vue';
 import WebhookRow from './WebhookRow.vue';
 import BaseSettingsHeader from '../../components/BaseSettingsHeader.vue';
 import SettingsLayout from '../../SettingsLayout.vue';
+import aiPromptAPI from 'dashboard/api/aiPrompt';
 
 export default {
   components: {
@@ -28,7 +29,11 @@ export default {
       showAddPopup: false,
       showEditPopup: false,
       showDeleteConfirmationPopup: false,
+      showAiPromptPopup: false,
       selectedWebHook: {},
+      // AI Prompt
+      aiSaving: false,
+      systemPrompt: '',
     };
   },
   computed: {
@@ -72,6 +77,13 @@ export default {
     hideEditPopup() {
       this.showEditPopup = false;
     },
+    openAiPromptPopup() {
+      this.showAiPromptPopup = true;
+      this.fetchPrompt();
+    },
+    hideAiPromptPopup() {
+      this.showAiPromptPopup = false;
+    },
     confirmDeletion() {
       this.loading[this.selectedWebHook.id] = true;
       this.closeDeletePopup();
@@ -87,6 +99,52 @@ export default {
         useAlert(
           this.$t('INTEGRATION_SETTINGS.WEBHOOK.DELETE.API.ERROR_MESSAGE')
         );
+      }
+    },
+    async toggleWebhook(webhook) {
+      try {
+        await this.$store.dispatch('webhooks/update', {
+          id: webhook.id,
+          webhook: { active: !webhook.active },
+        });
+        useAlert(
+          this.$t(
+            webhook.active
+              ? 'INTEGRATION_SETTINGS.WEBHOOK.TOGGLE.DISABLE_SUCCESS'
+              : 'INTEGRATION_SETTINGS.WEBHOOK.TOGGLE.ENABLE_SUCCESS'
+          )
+        );
+      } catch (error) {
+        useAlert(
+          this.$t('INTEGRATION_SETTINGS.WEBHOOK.TOGGLE.ERROR')
+        );
+      }
+    },
+    // AI Prompt methods
+    async fetchPrompt() {
+      this.aiLoading = true;
+      try {
+        const response = await aiPromptAPI.show();
+        this.systemPrompt = response.data.system_prompt || '';
+        this.aiEnabled = response.data.ai_enabled || false;
+      } catch (error) {
+        // silently fail - prompt section will just show defaults
+      } finally {
+        this.aiLoading = false;
+      }
+    },
+    async savePrompt() {
+      this.aiSaving = true;
+      try {
+        await aiPromptAPI.update({
+          system_prompt: this.systemPrompt,
+          ai_enabled: this.aiEnabled,
+        });
+        useAlert('Treinamento da IA salvo com sucesso!');
+      } catch (error) {
+        useAlert('Erro ao salvar o treinamento da IA.');
+      } finally {
+        this.aiSaving = false;
       }
     },
   },
@@ -138,6 +196,8 @@ export default {
             :webhook="webHookItem"
             @edit="openEditPopup"
             @delete="openDeletePopup"
+            @toggle="toggleWebhook"
+            @ai-training="openAiPromptPopup"
           />
         </tbody>
       </table>
@@ -167,5 +227,71 @@ export default {
       :confirm-text="$t('INTEGRATION_SETTINGS.WEBHOOK.DELETE.CONFIRM.YES')"
       :reject-text="$t('INTEGRATION_SETTINGS.WEBHOOK.DELETE.CONFIRM.NO')"
     />
+
+    <!-- AI Prompt Modal -->
+    <woot-modal v-model:show="showAiPromptPopup" :on-close="hideAiPromptPopup">
+      <div class="flex flex-col h-auto overflow-auto p-8" style="max-width: 720px;">
+        <h2 class="text-xl font-bold text-n-slate-12 mb-2">
+          Treinamento da IA
+        </h2>
+        <p class="text-sm text-n-slate-11 mb-6">
+          Configure o prompt de sistema que define a personalidade e comportamento do atendente virtual.
+        </p>
+
+        <!-- Prompt Editor -->
+        <div class="flex flex-col gap-2 mb-4">
+          <label class="font-semibold text-n-slate-12">
+            Prompt de Sistema
+          </label>
+          <p class="text-sm text-n-slate-11 mb-2">
+            Este texto define como a IA se comporta. Escreva instruções sobre tom de voz,
+            produtos, regras de atendimento, restrições, etc.
+          </p>
+          <textarea
+            v-model="systemPrompt"
+            class="prompt-textarea"
+            rows="16"
+            placeholder="Exemplo: Você é um assistente virtual da empresa X, especializado em..."
+          />
+        </div>
+
+        <div class="flex justify-end gap-2">
+          <NextButton
+            slate
+            faded
+            label="Cancelar"
+            @click="hideAiPromptPopup"
+          />
+          <NextButton
+            blue
+            :label="aiSaving ? 'Salvando...' : 'Salvar Treinamento'"
+            :disabled="aiSaving"
+            @click="savePrompt"
+          />
+        </div>
+      </div>
+    </woot-modal>
   </SettingsLayout>
 </template>
+
+<style scoped>
+.prompt-textarea {
+  width: 100%;
+  min-height: 300px;
+  padding: 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+  background-color: #fafafa;
+  color: #1e293b;
+  transition: border-color 0.2s ease;
+}
+.prompt-textarea:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+</style>

@@ -101,6 +101,13 @@
           "YES": "Yes, Delete ",
           "NO": "No, Keep it"
         }
+      },
+      "TOGGLE": {
+        "ENABLE": "Enable webhook",
+        "DISABLE": "Disable webhook",
+        "ENABLE_SUCCESS": "Webhook enabled successfully",
+        "DISABLE_SUCCESS": "Webhook disabled successfully",
+        "ERROR": "Could not update webhook status, please try again"
       }
     },
     "SLACK": {
@@ -972,5 +979,10 @@
         "SUBTITLE": "Connecting an inbox allows the assistant to handle initial questions from your customers before transferring them to you."
       }
     }
+  },
+  "AI_PROMPT": {
+    "FETCH_ERROR": "Erro ao carregar o prompt da IA",
+    "SAVE_SUCCESS": "Treinamento da IA salvo com sucesso!",
+    "SAVE_ERROR": "Erro ao salvar o treinamento da IA"
   }
 }

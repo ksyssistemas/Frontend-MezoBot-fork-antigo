@@ -67,6 +67,8 @@ import {
 import { matchesFilters } from '../store/modules/conversations/helpers/filterHelpers';
 import { CONVERSATION_EVENTS } from '../helper/AnalyticsHelper/events';
 import { ASSIGNEE_TYPE_TAB_PERMISSIONS } from 'dashboard/constants/permissions.js';
+import ConversationApi from 'dashboard/api/inbox/conversation';
+import { debounce } from '@chatwoot/utils';
 
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css';
 
@@ -197,17 +199,95 @@ const userPermissions = computed(() => {
   return getUserPermissions(currentUser.value, currentAccountId.value);
 });
 
+// Mezzobot: aba "Concluídas" = aba Todos com o status Resolvidas.
+const RESOLVED_TAB = 'resolved';
+const statusBeforeResolvedTab = ref(null);
+const isResolvedTabActive = computed(
+  () =>
+    activeAssigneeTab.value === wootConstants.ASSIGNEE_TYPE.ALL &&
+    activeStatus.value === wootConstants.STATUS_TYPE.RESOLVED
+);
+
+// Mezzobot: contador das abas que nao estao na lista atual. Fora da aba
+// Concluidas busca o total de resolvidas; dentro dela, os totais do status de
+// antes (Minhas/Nao atribuidas/Todos). Pelo /meta, sem mexer no store.
+const otherTabStats = ref(null);
+// Logo depois de trocar Concluidas <-> outra aba, ate a lista nova chegar, o store
+// ainda tem os totais da lista anterior: usa o que ja se sabia da lista nova.
+const pendingCurrentStats = ref(null);
+const statsStampAtSwitch = ref(null);
+const fetchOtherTabStats = debounce(
+  async () => {
+    const resolvedActive = isResolvedTabActive.value;
+    const previous = statusBeforeResolvedTab.value;
+    const status = resolvedActive
+      ? previous && previous !== wootConstants.STATUS_TYPE.RESOLVED
+        ? previous
+        : wootConstants.STATUS_TYPE.OPEN
+      : wootConstants.STATUS_TYPE.RESOLVED;
+    const { inboxId, labels: labelFilter, teamId, conversationType } =
+      conversationFilters.value;
+    try {
+      const {
+        data: { meta },
+      } = await ConversationApi.meta({
+        inboxId,
+        status,
+        labels: labelFilter,
+        teamId,
+        conversationType,
+      });
+      if (resolvedActive !== isResolvedTabActive.value) return;
+      otherTabStats.value = {
+        resolvedActive,
+        mineCount: meta.mine_count,
+        unAssignedCount: meta.unassigned_count,
+        allCount: meta.all_count,
+      };
+    } catch (error) {
+      // ignore
+    }
+  },
+  800,
+  false,
+  3000
+);
+
 const assigneeTabItems = computed(() => {
-  return filterItemsByPermission(
+  const resolvedActive = isResolvedTabActive.value;
+  const other =
+    otherTabStats.value?.resolvedActive === resolvedActive
+      ? otherTabStats.value
+      : null;
+  const current =
+    pendingCurrentStats.value &&
+    conversationStats.value.updatedOn === statsStampAtSwitch.value
+      ? pendingCurrentStats.value
+      : conversationStats.value;
+  const items = filterItemsByPermission(
     ASSIGNEE_TYPE_TAB_PERMISSIONS,
     userPermissions.value,
     item => item.permissions
   ).map(({ key, count: countKey }) => ({
     key,
     name: t(`CHAT_LIST.ASSIGNEE_TYPE_TABS.${key}`),
-    count: conversationStats.value[countKey] || 0,
+    count: resolvedActive ? other?.[countKey] || 0 : current[countKey] || 0,
+    showBadge: !resolvedActive || !!other,
   }));
+  if (items.some(item => item.key === wootConstants.ASSIGNEE_TYPE.ALL)) {
+    items.push({
+      key: RESOLVED_TAB,
+      name: t(`CHAT_LIST.ASSIGNEE_TYPE_TABS.${RESOLVED_TAB}`),
+      count: resolvedActive ? current.allCount || 0 : other?.allCount || 0,
+      showBadge: resolvedActive || !!other,
+    });
+  }
+  return items;
 });
+
+const activeTabKey = computed(() =>
+  isResolvedTabActive.value ? RESOLVED_TAB : activeAssigneeTab.value
+);
 
 const showAssigneeInConversationCard = computed(() => {
   return (
@@ -611,7 +691,49 @@ function handleScroll() {
   }
 }
 
+function switchResolvedTab(assigneeTab, status) {
+  // Os totais da lista que esta saindo viram o contador das outras abas, ate o /meta responder.
+  pendingCurrentStats.value =
+    otherTabStats.value?.resolvedActive === isResolvedTabActive.value
+      ? otherTabStats.value
+      : null;
+  statsStampAtSwitch.value = conversationStats.value.updatedOn;
+  otherTabStats.value = {
+    resolvedActive: !isResolvedTabActive.value,
+    mineCount: conversationStats.value.mineCount,
+    unAssignedCount: conversationStats.value.unAssignedCount,
+    allCount: conversationStats.value.allCount,
+  };
+  resetBulkActions();
+  emitter.emit('clearSearchInput');
+  activeAssigneeTab.value = assigneeTab;
+  activeStatus.value = status;
+  store.dispatch('setChatStatusFilter', status);
+  resetAndFetchData();
+}
+
 function updateAssigneeTab(selectedTab) {
+  // Mezzobot: entrar na aba Concluídas guarda o status de antes, sair devolve.
+  if (selectedTab === RESOLVED_TAB) {
+    if (isResolvedTabActive.value) return;
+    statusBeforeResolvedTab.value = activeStatus.value;
+    switchResolvedTab(
+      wootConstants.ASSIGNEE_TYPE.ALL,
+      wootConstants.STATUS_TYPE.RESOLVED
+    );
+    return;
+  }
+  if (isResolvedTabActive.value) {
+    const previous = statusBeforeResolvedTab.value;
+    statusBeforeResolvedTab.value = null;
+    switchResolvedTab(
+      selectedTab,
+      previous && previous !== wootConstants.STATUS_TYPE.RESOLVED
+        ? previous
+        : wootConstants.STATUS_TYPE.OPEN
+    );
+    return;
+  }
   if (activeAssigneeTab.value !== selectedTab) {
     resetBulkActions();
     emitter.emit('clearSearchInput');
@@ -838,6 +960,15 @@ watch(conversationFilters, (newVal, oldVal) => {
     store.dispatch('updateChatListFilters', newVal);
   }
 });
+
+// Mezzobot: a cada atualizacao dos totais da lista, atualiza tambem o das outras abas.
+watch(
+  () => conversationStats.value.updatedOn,
+  () => {
+    if (hasAppliedFiltersOrActiveFolders.value) return;
+    fetchOtherTabStats();
+  }
+);
 </script>
 
 <template>
@@ -845,7 +976,7 @@ watch(conversationFilters, (newVal, oldVal) => {
     class="flex flex-col flex-shrink-0 bg-n-solid-1 conversations-list-wrap"
     :class="[
       { hidden: !showConversationList },
-      isOnExpandedLayout ? 'basis-full' : 'w-[340px] 2xl:w-[412px]',
+      isOnExpandedLayout ? 'basis-full' : 'w-[432px]',
     ]"
   >
     <slot />
@@ -888,7 +1019,7 @@ watch(conversationFilters, (newVal, oldVal) => {
     <ChatTypeTabs
       v-if="!hasAppliedFiltersOrActiveFolders"
       :items="assigneeTabItems"
-      :active-tab="activeAssigneeTab"
+      :active-tab="activeTabKey"
       is-compact
       @chat-tab-change="updateAssigneeTab"
     />
