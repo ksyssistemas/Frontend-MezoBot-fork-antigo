@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { getI18nKey } from 'dashboard/routes/dashboard/settings/helper/settingsHelper';
 import ShowMore from 'dashboard/components/widgets/ShowMore.vue';
 import { useI18n } from 'vue-i18n';
-
+import { BaseTableRow, BaseTableCell } from 'dashboard/components-next/table';
 import Button from 'dashboard/components-next/button/Button.vue';
 
 const props = defineProps({
@@ -40,70 +40,74 @@ const subscribedEvents = computed(() => {
 </script>
 
 <template>
-  <tr>
-    <td class="py-4 ltr:pr-4 rtl:pl-4">
-      <div class="flex gap-2 font-medium break-words text-n-slate-12">
-        <template v-if="webhook.name">
-          {{ webhook.name }}
-          <span class="text-n-slate-11">
+  <BaseTableRow :item="webhook">
+    <template #default>
+      <BaseTableCell>
+        <div class="flex gap-2 font-medium break-words text-n-slate-12">
+          <template v-if="webhook.name">
+            {{ webhook.name }}
+            <span class="text-n-slate-11">
+              {{ webhook.url }}
+            </span>
+          </template>
+          <template v-else>
             {{ webhook.url }}
+          </template>
+        </div>
+        <div class="block mt-1 text-sm text-n-slate-11">
+          <span class="font-medium">
+            {{ $t('INTEGRATION_SETTINGS.WEBHOOK.SUBSCRIBED_EVENTS') }}:
           </span>
-        </template>
-        <template v-else>
-          {{ webhook.url }}
-        </template>
-      </div>
-      <div class="block mt-1 text-sm text-n-slate-11">
-        <span class="font-medium">
-          {{ $t('INTEGRATION_SETTINGS.WEBHOOK.SUBSCRIBED_EVENTS') }}:
-        </span>
-        <ShowMore :text="subscribedEvents" :limit="60" />
-      </div>
-    </td>
-    <td class="py-4 min-w-xs">
-      <div class="flex items-center justify-end gap-2">
-        <Button
-          v-if="isAiWebhook"
-          v-tooltip.top="'Treinamento da IA'"
-          icon="i-lucide-brain"
-          xs
-          blue
-          faded
-          @click="emit('ai-training', webhook)"
-        />
-        <button
-          v-tooltip.top="
-            webhook.active
-              ? $t('INTEGRATION_SETTINGS.WEBHOOK.TOGGLE.DISABLE')
-              : $t('INTEGRATION_SETTINGS.WEBHOOK.TOGGLE.ENABLE')
-          "
-          class="toggle-switch"
-          :class="{ 'toggle-switch--active': webhook.active }"
-          role="switch"
-          :aria-checked="webhook.active"
-          @click="emit('toggle', webhook)"
-        >
-          <span class="toggle-switch__knob" />
-        </button>
-        <Button
-          v-tooltip.top="$t('INTEGRATION_SETTINGS.WEBHOOK.EDIT.BUTTON_TEXT')"
-          icon="i-lucide-pen"
-          slate
-          xs
-          faded
-          @click="emit('edit', webhook)"
-        />
-        <Button
-          v-tooltip.top="$t('INTEGRATION_SETTINGS.WEBHOOK.DELETE.BUTTON_TEXT')"
-          icon="i-lucide-trash-2"
-          xs
-          ruby
-          faded
-          @click="emit('delete', webhook, index)"
-        />
-      </div>
-    </td>
-  </tr>
+          <ShowMore :text="subscribedEvents" :limit="60" />
+        </div>
+      </BaseTableCell>
+
+      <BaseTableCell align="end">
+        <div class="flex items-center justify-end gap-3 flex-shrink-0">
+          <Button
+            v-if="isAiWebhook"
+            v-tooltip.top="'Treinamento da IA'"
+            icon="i-lucide-brain"
+            blue
+            faded
+            sm
+            @click="emit('ai-training', webhook)"
+          />
+          <button
+            v-tooltip.top="
+              webhook.active
+                ? $t('INTEGRATION_SETTINGS.WEBHOOK.TOGGLE.DISABLE')
+                : $t('INTEGRATION_SETTINGS.WEBHOOK.TOGGLE.ENABLE')
+            "
+            class="toggle-switch"
+            :class="{ 'toggle-switch--active': webhook.active }"
+            role="switch"
+            :aria-checked="webhook.active"
+            @click="emit('toggle', webhook)"
+          >
+            <span class="toggle-switch__knob" />
+          </button>
+          <Button
+            v-tooltip.top="$t('INTEGRATION_SETTINGS.WEBHOOK.EDIT.BUTTON_TEXT')"
+            icon="i-woot-edit-pen"
+            slate
+            sm
+            @click="emit('edit', webhook)"
+          />
+          <Button
+            v-tooltip.top="
+              $t('INTEGRATION_SETTINGS.WEBHOOK.DELETE.BUTTON_TEXT')
+            "
+            icon="i-woot-bin"
+            slate
+            sm
+            class="hover:enabled:text-n-ruby-11 hover:enabled:bg-n-ruby-2"
+            @click="emit('delete', webhook, index)"
+          />
+        </div>
+      </BaseTableCell>
+    </template>
+  </BaseTableRow>
 </template>
 
 <style scoped>
